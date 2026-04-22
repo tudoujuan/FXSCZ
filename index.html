@@ -1,0 +1,1772 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>废墟生存者 - 末日生存模拟</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #1a1a1a;
+            color: #e0e0e0;
+            font-family: 'Courier New', monospace;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 960px;
+            height: 640px;
+            border: 4px solid #3a3a3a;
+            box-shadow: 0 0 30px rgba(255, 0, 0, 0.1);
+        }
+        
+        #gameCanvas {
+            display: block;
+            background: #0a0a0a;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            pointer-events: none;
+        }
+        
+        #topUI {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            background: linear-gradient(to bottom, rgba(0,0,0,0.8), transparent);
+        }
+        
+        .statusBar {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            margin-bottom: 5px;
+        }
+        
+        .statusLabel {
+            width: 60px;
+            font-size: 12px;
+            color: #aaa;
+        }
+        
+        .statusBg {
+            width: 150px;
+            height: 16px;
+            background: #2a2a2a;
+            border: 1px solid #444;
+            position: relative;
+        }
+        
+        .statusFill {
+            height: 100%;
+            transition: width 0.3s ease;
+        }
+        
+        .healthFill { background: linear-gradient(to right, #ff4444, #ff6666); }
+        .hungerFill { background: linear-gradient(to right, #ffaa00, #ffcc44); }
+        
+        .statusText {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            color: #fff;
+            text-shadow: 1px 1px 2px #000;
+        }
+        
+        #dayCounter {
+            text-align: right;
+            font-size: 14px;
+        }
+        
+        #dayCounter .days {
+            font-size: 28px;
+            font-weight: bold;
+            color: #ff4444;
+            text-shadow: 0 0 10px rgba(255, 0, 0, 0.5);
+        }
+        
+        #dayCounter .time {
+            font-size: 12px;
+            color: #888;
+        }
+        
+        #inventory {
+            position: absolute;
+            top: 235px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.85);
+            border: 1px solid #444;
+            border-radius: 4px;
+            padding: 10px;
+            font-size: 11px;
+            min-width: 140px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+        }
+        
+        #inventory h4 {
+            color: #ffaa00;
+            margin-bottom: 6px;
+            font-size: 12px;
+            border-bottom: 1px solid #333;
+            padding-bottom: 4px;
+        }
+        
+        #inventory .item {
+            display: flex;
+            justify-content: space-between;
+            gap: 15px;
+            padding: 3px 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        #inventory .item:last-child {
+            border-bottom: none;
+        }
+        
+        #weapon {
+            position: absolute;
+            bottom: 15px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.85);
+            border: 1px solid #444;
+            border-radius: 4px;
+            padding: 12px 15px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+            z-index: 50;
+        }
+        
+        #weapon .weaponName {
+            font-size: 15px;
+            color: #ffcc44;
+            margin-bottom: 4px;
+            font-weight: bold;
+        }
+        
+        #weapon .weaponStats {
+            font-size: 10px;
+            color: #aaa;
+        }
+        
+        #controls {
+            position: absolute;
+            bottom: 95px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.75);
+            border: 1px solid #444;
+            border-radius: 4px;
+            padding: 10px;
+            font-size: 10px;
+            color: #aaa;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+            line-height: 1.5;
+            z-index: 50;
+        }
+        
+        #controls .key {
+            color: #ffaa00;
+            font-weight: bold;
+            background: rgba(255,170,0,0.1);
+            padding: 1px 4px;
+            border-radius: 2px;
+        }
+        
+        #crafting {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(20, 20, 20, 0.95);
+            border: 2px solid #666;
+            padding: 20px;
+            display: none;
+            min-width: 400px;
+            pointer-events: auto;
+        }
+        
+        #crafting h3 {
+            color: #ffaa00;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        
+        #crafting .recipe {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            margin: 5px 0;
+            background: rgba(50, 50, 50, 0.5);
+            border: 1px solid #444;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        #crafting .recipe:hover {
+            background: rgba(80, 80, 80, 0.5);
+            border-color: #ffaa00;
+        }
+        
+        #crafting .recipe .name {
+            color: #fff;
+            font-size: 14px;
+        }
+        
+        #crafting .recipe .materials {
+            font-size: 11px;
+            color: #888;
+        }
+        
+        #crafting .recipe .canCraft {
+            color: #44ff44;
+        }
+        
+        #crafting .recipe .cannotCraft {
+            color: #888;
+        }
+        
+        #crafting .closeBtn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: none;
+            border: 1px solid #666;
+            color: #888;
+            width: 25px;
+            height: 25px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        #crafting .closeBtn:hover {
+            color: #fff;
+            border-color: #fff;
+        }
+        
+        #gameOver {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            pointer-events: auto;
+        }
+        
+        #gameOver h2 {
+            font-size: 48px;
+            color: #ff4444;
+            margin-bottom: 20px;
+            text-shadow: 0 0 20px rgba(255, 0, 0, 0.8);
+        }
+        
+        #gameOver .stats {
+            font-size: 16px;
+            color: #aaa;
+            margin-bottom: 30px;
+            line-height: 1.8;
+        }
+        
+        #gameOver button {
+            background: #ff4444;
+            border: none;
+            color: #fff;
+            padding: 15px 40px;
+            font-size: 18px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.3s;
+        }
+        
+        #gameOver button:hover {
+            background: #ff6666;
+            box-shadow: 0 0 20px rgba(255, 68, 68, 0.5);
+        }
+        
+        #startScreen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #0a0a0a;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            pointer-events: auto;
+        }
+        
+        #startScreen h1 {
+            font-size: 56px;
+            color: #ff4444;
+            margin-bottom: 10px;
+            text-shadow: 0 0 30px rgba(255, 0, 0, 0.6);
+            letter-spacing: 4px;
+        }
+        
+        #startScreen .subtitle {
+            font-size: 18px;
+            color: #888;
+            margin-bottom: 40px;
+            letter-spacing: 2px;
+        }
+        
+        #startScreen .goal {
+            font-size: 24px;
+            color: #ffaa00;
+            margin-bottom: 30px;
+        }
+        
+        #startScreen .instructions {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 40px;
+            line-height: 2;
+        }
+        
+        #startScreen .instructions .key {
+            color: #ffaa00;
+            font-weight: bold;
+        }
+        
+        #startScreen button {
+            background: #ff4444;
+            border: none;
+            color: #fff;
+            padding: 20px 60px;
+            font-size: 24px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            letter-spacing: 2px;
+            transition: all 0.3s;
+        }
+        
+        #startScreen button:hover {
+            background: #ff6666;
+            box-shadow: 0 0 30px rgba(255, 68, 68, 0.6);
+            transform: scale(1.05);
+        }
+        
+        #messageLog {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 400px;
+            pointer-events: none;
+            z-index: 100;
+        }
+        
+        .message {
+            font-size: 11px;
+            color: #aaa;
+            padding: 5px 8px;
+            margin: 3px 0;
+            background: rgba(0, 0, 0, 0.85);
+            border-radius: 3px;
+            border-left: 3px solid #444;
+            animation: fadeIn 0.3s ease;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+        }
+        
+        .message.info { border-left-color: #44aaff; color: #88ccff; }
+        .message.warning { border-left-color: #ffaa00; color: #ffcc44; }
+        .message.danger { border-left-color: #ff4444; color: #ff8888; }
+        .message.success { border-left-color: #44ff44; color: #88ff88; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateX(-10px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        
+        #minimap {
+            position: absolute;
+            top: 80px;
+            left: 10px;
+            width: 140px;
+            height: 140px;
+            background: rgba(0, 0, 0, 0.85);
+            border: 1px solid #444;
+            border-radius: 4px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+            overflow: hidden;
+        }
+        
+        #minimap canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas" width="960" height="640"></canvas>
+        
+        <div id="ui">
+            <div id="topUI">
+                <div id="playerStats">
+                    <div class="statusBar">
+                        <span class="statusLabel">生命值</span>
+                        <div class="statusBg">
+                            <div class="statusFill healthFill" id="healthBar" style="width: 100%"></div>
+                            <span class="statusText" id="healthText">100/100</span>
+                        </div>
+                    </div>
+                    <div class="statusBar">
+                        <span class="statusLabel">饥饿值</span>
+                        <div class="statusBg">
+                            <div class="statusFill hungerFill" id="hungerBar" style="width: 100%"></div>
+                            <span class="statusText" id="hungerText">100/100</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="dayCounter">
+                    <div>距离末日还有</div>
+                    <div class="days" id="daysLeft">100</div>
+                    <div class="time" id="currentTime">第 1 天 - 清晨</div>
+                </div>
+            </div>
+            
+            <div id="minimap">
+                <canvas id="minimapCanvas" width="120" height="120"></canvas>
+            </div>
+            
+            <div id="controls">
+                <div><span class="key">A/D</span> - 移动</div>
+                <div><span class="key">W/S</span> - 移动</div>
+                <div><span class="key">J</span> - 攻击</div>
+                <div><span class="key">K</span> - 交互/采集</div>
+                <div><span class="key">R</span> - 切换武器</div>
+                <div><span class="key">C</span> - 制作</div>
+                <div><span class="key">B</span> - 建造</div>
+            </div>
+            
+            <div id="inventory">
+                <h4>物品栏</h4>
+                <div id="inventoryList"></div>
+            </div>
+            
+            <div id="weapon">
+                <div class="weaponName" id="currentWeapon">拳头</div>
+                <div class="weaponStats" id="weaponStats">伤害: 5 | 范围: 40</div>
+            </div>
+            
+            <div id="messageLog"></div>
+        </div>
+        
+        <div id="crafting">
+            <button class="closeBtn" onclick="closeCrafting()">×</button>
+            <h3>制作台</h3>
+            <div id="recipeList"></div>
+        </div>
+        
+        <div id="startScreen">
+            <h1>废墟生存者</h1>
+            <div class="subtitle">RUINS SURVIVOR</div>
+            <div class="goal">在废墟中生存 100 天</div>
+            <div class="instructions">
+                <div><span class="key">W/A/S/D</span> - 移动</div>
+                <div><span class="key">J</span> - 攻击僵尸</div>
+                <div><span class="key">K</span> - 交互/采集资源</div>
+                <div><span class="key">R</span> - 切换武器</div>
+                <div><span class="key">C</span> - 制作装备</div>
+                <div><span class="key">B</span> - 建造设施</div>
+            </div>
+            <button onclick="startGame()">开始游戏</button>
+        </div>
+        
+        <div id="gameOver">
+            <h2 id="gameOverTitle">游戏结束</h2>
+            <div class="stats" id="gameOverStats"></div>
+            <button onclick="restartGame()">重新开始</button>
+        </div>
+    </div>
+
+    <script>
+        const TILE_SIZE = 32;
+        const MAP_WIDTH = 80;
+        const MAP_HEIGHT = 60;
+        const CANVAS_WIDTH = 960;
+        const CANVAS_HEIGHT = 640;
+        
+        const TILE_TYPES = {
+            FLOOR: 0,
+            WALL: 1,
+            RUBBLE: 2,
+            RESOURCE: 3,
+            SAFE_HOUSE: 4,
+            BARRICADE: 5
+        };
+        
+        const RESOURCE_TYPES = {
+            WOOD: { name: '木材', color: '#8B4513', icon: '🪵' },
+            METAL: { name: '金属', color: '#708090', icon: '⚙️' },
+            CLOTH: { name: '布料', color: '#DEB887', icon: '🧵' },
+            FOOD: { name: '食物', color: '#FF6347', icon: '🍖' },
+            MEDICINE: { name: '药品', color: '#32CD32', icon: '💊' },
+            AMMO: { name: '弹药', color: '#FFD700', icon: '🔫' }
+        };
+        
+        const WEAPONS = [
+            { id: 'fist', name: '拳头', damage: 5, range: 40, speed: 300, ammoRequired: 0 },
+            { id: 'knife', name: '小刀', damage: 15, range: 50, speed: 250, ammoRequired: 0 },
+            { id: 'bat', name: '棒球棍', damage: 25, range: 60, speed: 400, ammoRequired: 0 },
+            { id: 'pistol', name: '手枪', damage: 40, range: 200, speed: 500, ammoRequired: 1 },
+            { id: 'shotgun', name: '霰弹枪', damage: 80, range: 150, speed: 800, ammoRequired: 2 }
+        ];
+        
+        const RECIPES = [
+            { 
+                id: 'knife', 
+                name: '小刀', 
+                type: 'weapon',
+                materials: { METAL: 3, CLOTH: 1 },
+                description: '锋利的近战武器'
+            },
+            { 
+                id: 'bat', 
+                name: '棒球棍', 
+                type: 'weapon',
+                materials: { WOOD: 5, METAL: 2 },
+                description: '强力的近战武器'
+            },
+            { 
+                id: 'pistol', 
+                name: '手枪', 
+                type: 'weapon',
+                materials: { METAL: 10, CLOTH: 2 },
+                description: '需要弹药的远程武器'
+            },
+            { 
+                id: 'safe_house', 
+                name: '安全屋', 
+                type: 'building',
+                materials: { WOOD: 15, METAL: 10, CLOTH: 5 },
+                description: '提供庇护，恢复生命值'
+            },
+            { 
+                id: 'barricade', 
+                name: '路障', 
+                type: 'building',
+                materials: { WOOD: 8, METAL: 3 },
+                description: '阻挡僵尸移动'
+            },
+            { 
+                id: 'ammo', 
+                name: '弹药 x5', 
+                type: 'item',
+                materials: { METAL: 5 },
+                description: '制造弹药'
+            },
+            { 
+                id: 'medkit', 
+                name: '急救包', 
+                type: 'item',
+                materials: { CLOTH: 3, MEDICINE: 2 },
+                description: '恢复50点生命值'
+            },
+            { 
+                id: 'cooked_food', 
+                name: '熟食', 
+                type: 'item',
+                materials: { FOOD: 1, WOOD: 1 },
+                description: '恢复30点饥饿值'
+            }
+        ];
+        
+        let gameState = {
+            running: false,
+            gameOver: false,
+            day: 1,
+            daysLeft: 100,
+            timeOfDay: 0,
+            nightMultiplier: 1,
+            zombieKills: 0,
+            resourcesCollected: 0
+        };
+        
+        let player = {
+            x: 0,
+            y: 0,
+            width: 24,
+            height: 24,
+            speed: 3,
+            health: 100,
+            maxHealth: 100,
+            hunger: 100,
+            maxHunger: 100,
+            facingAngle: 0,
+            currentWeaponIndex: 0,
+            weapons: ['fist'],
+            lastAttackTime: 0,
+            isAttacking: false,
+            attackAngle: 0,
+            inventory: {
+                WOOD: 0,
+                METAL: 0,
+                CLOTH: 0,
+                FOOD: 5,
+                MEDICINE: 1,
+                AMMO: 0
+            }
+        };
+        
+        let map = [];
+        let resourceNodes = [];
+        let buildings = [];
+        let zombies = [];
+        let particles = [];
+        let camera = { x: 0, y: 0 };
+        
+        let keys = {};
+        let lastTime = 0;
+        
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const minimapCanvas = document.getElementById('minimapCanvas');
+        const minimapCtx = minimapCanvas.getContext('2d');
+        
+        function distance(x1, y1, x2, y2) {
+            return Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+        }
+        
+        function random(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+        
+        function randomInt(min, max) {
+            return Math.floor(random(min, max + 1));
+        }
+        
+        function clamp(value, min, max) {
+            return Math.max(min, Math.min(max, value));
+        }
+        
+        function addMessage(text, type = 'info') {
+            const log = document.getElementById('messageLog');
+            const msg = document.createElement('div');
+            msg.className = `message ${type}`;
+            msg.textContent = text;
+            log.appendChild(msg);
+            
+            while (log.children.length > 5) {
+                log.removeChild(log.firstChild);
+            }
+            
+            setTimeout(() => {
+                if (msg.parentNode) {
+                    msg.style.opacity = '0';
+                    setTimeout(() => msg.parentNode && msg.parentNode.removeChild(msg), 300);
+                }
+            }, 3000);
+        }
+        
+        function generateMap() {
+            map = [];
+            resourceNodes = [];
+            buildings = [];
+            
+            for (let y = 0; y < MAP_HEIGHT; y++) {
+                map[y] = [];
+                for (let x = 0; x < MAP_WIDTH; x++) {
+                    map[y][x] = TILE_TYPES.WALL;
+                }
+            }
+            
+            const rooms = [];
+            const numRooms = randomInt(15, 25);
+            
+            for (let i = 0; i < numRooms; i++) {
+                const roomWidth = randomInt(5, 12);
+                const roomHeight = randomInt(5, 10);
+                const roomX = randomInt(2, MAP_WIDTH - roomWidth - 2);
+                const roomY = randomInt(2, MAP_HEIGHT - roomHeight - 2);
+                
+                let overlaps = false;
+                for (const room of rooms) {
+                    if (roomX < room.x + room.width + 2 &&
+                        roomX + roomWidth + 2 > room.x &&
+                        roomY < room.y + room.height + 2 &&
+                        roomY + roomHeight + 2 > room.y) {
+                        overlaps = true;
+                        break;
+                    }
+                }
+                
+                if (!overlaps) {
+                    rooms.push({ x: roomX, y: roomY, width: roomWidth, height: roomHeight });
+                    
+                    for (let y = roomY; y < roomY + roomHeight; y++) {
+                        for (let x = roomX; x < roomX + roomWidth; x++) {
+                            if (Math.random() < 0.1) {
+                                map[y][x] = TILE_TYPES.RUBBLE;
+                            } else {
+                                map[y][x] = TILE_TYPES.FLOOR;
+                            }
+                        }
+                    }
+                }
+            }
+            
+            for (let i = 0; i < rooms.length - 1; i++) {
+                const roomA = rooms[i];
+                const roomB = rooms[i + 1];
+                
+                const startX = Math.floor(roomA.x + roomA.width / 2);
+                const startY = Math.floor(roomA.y + roomA.height / 2);
+                const endX = Math.floor(roomB.x + roomB.width / 2);
+                const endY = Math.floor(roomB.y + roomB.height / 2);
+                
+                let x = startX;
+                while (x !== endX) {
+                    map[startY][x] = TILE_TYPES.FLOOR;
+                    if (startY > 0) map[startY - 1][x] = TILE_TYPES.FLOOR;
+                    x += (x < endX ? 1 : -1);
+                }
+                
+                let y = startY;
+                while (y !== endY) {
+                    map[y][endX] = TILE_TYPES.FLOOR;
+                    if (endX > 0) map[y][endX - 1] = TILE_TYPES.FLOOR;
+                    y += (y < endY ? 1 : -1);
+                }
+            }
+            
+            const centerRoom = rooms[Math.floor(rooms.length / 2)];
+            player.x = (centerRoom.x + centerRoom.width / 2) * TILE_SIZE;
+            player.y = (centerRoom.y + centerRoom.height / 2) * TILE_SIZE;
+            
+            const resourceTypes = Object.keys(RESOURCE_TYPES);
+            for (const room of rooms) {
+                const numResources = randomInt(1, 4);
+                for (let i = 0; i < numResources; i++) {
+                    const rx = randomInt(room.x + 1, room.x + room.width - 2);
+                    const ry = randomInt(room.y + 1, room.y + room.height - 2);
+                    
+                    if (map[ry][rx] === TILE_TYPES.FLOOR) {
+                        const resType = resourceTypes[randomInt(0, resourceTypes.length - 1)];
+                        resourceNodes.push({
+                            x: rx * TILE_SIZE + TILE_SIZE / 2,
+                            y: ry * TILE_SIZE + TILE_SIZE / 2,
+                            type: resType,
+                            amount: randomInt(1, 3),
+                            respawnTime: 0
+                        });
+                    }
+                }
+            }
+            
+            spawnZombies(8);
+            
+            addMessage('你在废墟中醒来...', 'warning');
+            addMessage('收集资源，建造庇护所，生存100天！', 'info');
+        }
+        
+        function spawnZombies(count) {
+            const attempts = count * 10;
+            let spawned = 0;
+            
+            for (let i = 0; i < attempts && spawned < count; i++) {
+                const x = randomInt(0, MAP_WIDTH - 1);
+                const y = randomInt(0, MAP_HEIGHT - 1);
+                
+                if (map[y] && map[y][x] === TILE_TYPES.FLOOR) {
+                    const worldX = x * TILE_SIZE + TILE_SIZE / 2;
+                    const worldY = y * TILE_SIZE + TILE_SIZE / 2;
+                    
+                    if (distance(worldX, worldY, player.x, player.y) > 300) {
+                        const zombieType = Math.random() < 0.2 ? 'tank' : (Math.random() < 0.3 ? 'fast' : 'normal');
+                        
+                        let health, speed, damage;
+                        switch (zombieType) {
+                            case 'tank':
+                                health = 150;
+                                speed = 0.8;
+                                damage = 20;
+                                break;
+                            case 'fast':
+                                health = 40;
+                                speed = 2.5;
+                                damage = 8;
+                                break;
+                            default:
+                                health = 80;
+                                speed = 1.2;
+                                damage = 12;
+                        }
+                        
+                        zombies.push({
+                            x: worldX,
+                            y: worldY,
+                            width: 20,
+                            height: 20,
+                            health: health,
+                            maxHealth: health,
+                            speed: speed,
+                            damage: damage,
+                            type: zombieType,
+                            targetX: worldX,
+                            targetY: worldY,
+                            lastAttack: 0,
+                            state: 'wander'
+                        });
+                        spawned++;
+                    }
+                }
+            }
+        }
+        
+        function updateZombies(deltaTime) {
+            const currentTime = Date.now();
+            const nightSpeedMult = gameState.nightMultiplier;
+            
+            for (let i = zombies.length - 1; i >= 0; i--) {
+                const zombie = zombies[i];
+                const distToPlayer = distance(zombie.x, zombie.y, player.x, player.y);
+                
+                const detectionRange = gameState.timeOfDay > 0.5 ? 250 : 180;
+                const chaseRange = gameState.timeOfDay > 0.5 ? 400 : 300;
+                
+                if (distToPlayer < detectionRange) {
+                    zombie.state = 'chase';
+                } else if (distToPlayer > chaseRange && zombie.state === 'chase') {
+                    zombie.state = 'wander';
+                }
+                
+                let targetX, targetY;
+                
+                if (zombie.state === 'chase') {
+                    targetX = player.x;
+                    targetY = player.y;
+                } else {
+                    if (Math.random() < 0.01) {
+                        zombie.targetX = zombie.x + random(-100, 100);
+                        zombie.targetY = zombie.y + random(-100, 100);
+                    }
+                    targetX = zombie.targetX;
+                    targetY = zombie.targetY;
+                }
+                
+                const angle = Math.atan2(targetY - zombie.y, targetX - zombie.x);
+                const speed = zombie.speed * nightSpeedMult * (deltaTime / 16);
+                
+                const newX = zombie.x + Math.cos(angle) * speed;
+                const newY = zombie.y + Math.sin(angle) * speed;
+                
+                if (!checkCollision(newX, zombie.y, zombie.width, zombie.height)) {
+                    zombie.x = newX;
+                }
+                if (!checkCollision(zombie.x, newY, zombie.width, zombie.height)) {
+                    zombie.y = newY;
+                }
+                
+                if (distToPlayer < 35 && currentTime - zombie.lastAttack > 1000) {
+                    player.health -= zombie.damage;
+                    zombie.lastAttack = currentTime;
+                    addMessage(`僵尸攻击你！-${zombie.damage} 生命值`, 'danger');
+                    
+                    particles.push({
+                        x: player.x,
+                        y: player.y,
+                        vx: random(-2, 2),
+                        vy: random(-2, 2),
+                        life: 30,
+                        color: '#ff0000',
+                        size: 4
+                    });
+                }
+                
+                if (zombie.health <= 0) {
+                    zombies.splice(i, 1);
+                    gameState.zombieKills++;
+                    
+                    if (Math.random() < 0.3) {
+                        const dropType = ['FOOD', 'CLOTH', 'AMMO'][randomInt(0, 2)];
+                        resourceNodes.push({
+                            x: zombie.x,
+                            y: zombie.y,
+                            type: dropType,
+                            amount: randomInt(1, 2),
+                            respawnTime: 0
+                        });
+                    }
+                    
+                    addMessage('击杀僵尸！', 'success');
+                }
+            }
+            
+            const spawnChance = gameState.timeOfDay > 0.5 ? 0.005 : 0.002;
+            if (Math.random() < spawnChance && zombies.length < 30) {
+                spawnZombies(1);
+            }
+        }
+        
+        function checkCollision(x, y, width, height) {
+            const left = Math.floor((x - width / 2) / TILE_SIZE);
+            const right = Math.floor((x + width / 2) / TILE_SIZE);
+            const top = Math.floor((y - height / 2) / TILE_SIZE);
+            const bottom = Math.floor((y + height / 2) / TILE_SIZE);
+            
+            for (let ty = top; ty <= bottom; ty++) {
+                for (let tx = left; tx <= right; tx++) {
+                    if (ty < 0 || ty >= MAP_HEIGHT || tx < 0 || tx >= MAP_WIDTH) {
+                        return true;
+                    }
+                    const tile = map[ty][tx];
+                    if (tile === TILE_TYPES.WALL || tile === TILE_TYPES.BARRICADE) {
+                        return true;
+                    }
+                }
+            }
+            
+            for (const building of buildings) {
+                if (building.type === 'barricade') {
+                    const bx = building.x * TILE_SIZE;
+                    const by = building.y * TILE_SIZE;
+                    if (x + width / 2 > bx && x - width / 2 < bx + TILE_SIZE &&
+                        y + height / 2 > by && y - height / 2 < by + TILE_SIZE) {
+                        return true;
+                    }
+                }
+            }
+            
+            return false;
+        }
+        
+        function updatePlayer(deltaTime) {
+            const currentTime = Date.now();
+            const speed = player.speed * (deltaTime / 16);
+            
+            let moveX = 0;
+            let moveY = 0;
+            
+            if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
+            if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
+            if (keys['KeyW'] || keys['ArrowUp']) moveY -= 1;
+            if (keys['KeyS'] || keys['ArrowDown']) moveY += 1;
+            
+            if (moveX !== 0 || moveY !== 0) {
+                const mag = Math.sqrt(moveX * moveX + moveY * moveY);
+                moveX = (moveX / mag) * speed;
+                moveY = (moveY / mag) * speed;
+                
+                player.facingAngle = Math.atan2(moveY, moveX);
+            }
+            
+            const newX = player.x + moveX;
+            const newY = player.y + moveY;
+            
+            if (!checkCollision(newX, player.y, player.width, player.height)) {
+                player.x = newX;
+            }
+            if (!checkCollision(player.x, newY, player.width, player.height)) {
+                player.y = newY;
+            }
+            
+            player.x = clamp(player.x, TILE_SIZE, MAP_WIDTH * TILE_SIZE - TILE_SIZE);
+            player.y = clamp(player.y, TILE_SIZE, MAP_HEIGHT * TILE_SIZE - TILE_SIZE);
+            
+            const currentWeapon = WEAPONS[player.currentWeaponIndex];
+            if (player.isAttacking && currentTime - player.lastAttackTime > currentWeapon.speed) {
+                player.isAttacking = false;
+            }
+        }
+        
+        function attack() {
+            const currentTime = Date.now();
+            const currentWeapon = WEAPONS[player.currentWeaponIndex];
+            const weaponId = player.weapons[player.currentWeaponIndex];
+            const weapon = WEAPONS.find(w => w.id === weaponId);
+            
+            if (currentTime - player.lastAttackTime < weapon.speed) return;
+            
+            if (weapon.ammoRequired > 0 && player.inventory.AMMO < weapon.ammoRequired) {
+                addMessage('弹药不足！', 'warning');
+                return;
+            }
+            
+            player.isAttacking = true;
+            player.lastAttackTime = currentTime;
+            player.attackAngle = player.facingAngle;
+            
+            if (weapon.ammoRequired > 0) {
+                player.inventory.AMMO -= weapon.ammoRequired;
+            }
+            
+            const attackX = player.x + Math.cos(player.facingAngle) * weapon.range / 2;
+            const attackY = player.y + Math.sin(player.facingAngle) * weapon.range / 2;
+            
+            for (const zombie of zombies) {
+                const dist = distance(attackX, attackY, zombie.x, zombie.y);
+                if (dist < weapon.range / 2 + 15) {
+                    const angleToZombie = Math.atan2(zombie.y - player.y, zombie.x - player.x);
+                    let angleDiff = Math.abs(angleToZombie - player.facingAngle);
+                    if (angleDiff > Math.PI) angleDiff = 2 * Math.PI - angleDiff;
+                    
+                    if (angleDiff < Math.PI / 3) {
+                        zombie.health -= weapon.damage;
+                        
+                        for (let i = 0; i < 5; i++) {
+                            particles.push({
+                                x: zombie.x,
+                                y: zombie.y,
+                                vx: random(-3, 3),
+                                vy: random(-3, 3),
+                                life: 20,
+                                color: '#ff4444',
+                                size: 3
+                            });
+                        }
+                    }
+                }
+            }
+        }
+        
+        function interact() {
+            for (let i = resourceNodes.length - 1; i >= 0; i--) {
+                const node = resourceNodes[i];
+                const dist = distance(player.x, player.y, node.x, node.y);
+                
+                if (dist < 50) {
+                    player.inventory[node.type] += node.amount;
+                    gameState.resourcesCollected += node.amount;
+                    
+                    const resInfo = RESOURCE_TYPES[node.type];
+                    addMessage(`获得 ${node.amount} 个${resInfo.name}`, 'success');
+                    
+                    for (let j = 0; j < 8; j++) {
+                        particles.push({
+                            x: node.x,
+                            y: node.y,
+                            vx: random(-2, 2),
+                            vy: random(-4, -1),
+                            life: 30,
+                            color: resInfo.color,
+                            size: 4
+                        });
+                    }
+                    
+                    resourceNodes.splice(i, 1);
+                    return;
+                }
+            }
+            
+            for (const building of buildings) {
+                if (building.type === 'safe_house') {
+                    const bx = building.x * TILE_SIZE + TILE_SIZE / 2;
+                    const by = building.y * TILE_SIZE + TILE_SIZE / 2;
+                    const dist = distance(player.x, player.y, bx, by);
+                    
+                    if (dist < 60) {
+                        const healAmount = 10;
+                        player.health = Math.min(player.maxHealth, player.health + healAmount);
+                        addMessage(`在安全屋休息，恢复 ${healAmount} 生命值`, 'success');
+                        return;
+                    }
+                }
+            }
+            
+            addMessage('附近没有可交互的物体', 'info');
+        }
+        
+        function switchWeapon() {
+            if (player.weapons.length <= 1) {
+                addMessage('没有其他武器', 'info');
+                return;
+            }
+            
+            player.currentWeaponIndex = (player.currentWeaponIndex + 1) % player.weapons.length;
+            const weaponId = player.weapons[player.currentWeaponIndex];
+            const weapon = WEAPONS.find(w => w.id === weaponId);
+            
+            addMessage(`切换到 ${weapon.name}`, 'info');
+            updateWeaponUI();
+        }
+        
+        function updateSurvival(deltaTime) {
+            const hungerDrain = 0.02 * (deltaTime / 16);
+            player.hunger -= hungerDrain;
+            
+            if (player.hunger <= 0) {
+                player.hunger = 0;
+                player.health -= 0.05 * (deltaTime / 16);
+            }
+            
+            for (const building of buildings) {
+                if (building.type === 'safe_house') {
+                    const bx = building.x * TILE_SIZE + TILE_SIZE / 2;
+                    const by = building.y * TILE_SIZE + TILE_SIZE / 2;
+                    const dist = distance(player.x, player.y, bx, by);
+                    
+                    if (dist < 60) {
+                        player.health = Math.min(player.maxHealth, player.health + 0.01 * (deltaTime / 16));
+                    }
+                }
+            }
+            
+            if (player.health <= 0) {
+                gameOver(false);
+            }
+        }
+        
+        function updateDayNightCycle(deltaTime) {
+            const daySpeed = 0.0005 * (deltaTime / 16);
+            gameState.timeOfDay += daySpeed;
+            
+            if (gameState.timeOfDay >= 1) {
+                gameState.timeOfDay = 0;
+                gameState.day++;
+                gameState.daysLeft--;
+                
+                addMessage(`第 ${gameState.day} 天开始了`, 'warning');
+                
+                if (gameState.day % 5 === 0) {
+                    spawnZombies(3);
+                    addMessage('感觉到更多的僵尸在接近...', 'danger');
+                }
+                
+                if (gameState.daysLeft <= 0) {
+                    gameOver(true);
+                }
+            }
+            
+            if (gameState.timeOfDay > 0.75 || gameState.timeOfDay < 0.25) {
+                gameState.nightMultiplier = 1.5;
+            } else {
+                gameState.nightMultiplier = 1;
+            }
+        }
+        
+        function updateParticles(deltaTime) {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.1;
+                p.life--;
+                
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+        
+        function render() {
+            ctx.fillStyle = '#0a0a0a';
+            ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            
+            camera.x = player.x - CANVAS_WIDTH / 2;
+            camera.y = player.y - CANVAS_HEIGHT / 2;
+            
+            camera.x = clamp(camera.x, 0, MAP_WIDTH * TILE_SIZE - CANVAS_WIDTH);
+            camera.y = clamp(camera.y, 0, MAP_HEIGHT * TILE_SIZE - CANVAS_HEIGHT);
+            
+            ctx.save();
+            ctx.translate(-camera.x, -camera.y);
+            
+            const startTileX = Math.floor(camera.x / TILE_SIZE);
+            const startTileY = Math.floor(camera.y / TILE_SIZE);
+            const endTileX = Math.ceil((camera.x + CANVAS_WIDTH) / TILE_SIZE);
+            const endTileY = Math.ceil((camera.y + CANVAS_HEIGHT) / TILE_SIZE);
+            
+            for (let y = startTileY; y <= endTileY; y++) {
+                for (let x = startTileX; x <= endTileX; x++) {
+                    if (y < 0 || y >= MAP_HEIGHT || x < 0 || x >= MAP_WIDTH) continue;
+                    
+                    const tile = map[y][x];
+                    const px = x * TILE_SIZE;
+                    const py = y * TILE_SIZE;
+                    
+                    switch (tile) {
+                        case TILE_TYPES.FLOOR:
+                            ctx.fillStyle = '#2a2a2a';
+                            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                            ctx.fillStyle = '#252525';
+                            if ((x + y) % 2 === 0) {
+                                ctx.fillRect(px + 2, py + 2, 4, 4);
+                            }
+                            break;
+                            
+                        case TILE_TYPES.WALL:
+                            ctx.fillStyle = '#1a1a1a';
+                            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                            ctx.fillStyle = '#222';
+                            ctx.fillRect(px, py, TILE_SIZE, 4);
+                            ctx.fillRect(px, py, 4, TILE_SIZE);
+                            ctx.fillStyle = '#111';
+                            ctx.fillRect(px + TILE_SIZE - 4, py, 4, TILE_SIZE);
+                            ctx.fillRect(px, py + TILE_SIZE - 4, TILE_SIZE, 4);
+                            break;
+                            
+                        case TILE_TYPES.RUBBLE:
+                            ctx.fillStyle = '#2a2a2a';
+                            ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                            ctx.fillStyle = '#333';
+                            ctx.fillRect(px + 4, py + 8, 12, 10);
+                            ctx.fillStyle = '#2d2d2d';
+                            ctx.fillRect(px + 16, py + 12, 10, 12);
+                            ctx.fillStyle = '#353535';
+                            ctx.fillRect(px + 8, py + 18, 8, 8);
+                            break;
+                    }
+                    
+                    ctx.strokeStyle = 'rgba(255,255,255,0.03)';
+                    ctx.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
+                }
+            }
+            
+            for (const building of buildings) {
+                const bx = building.x * TILE_SIZE;
+                const by = building.y * TILE_SIZE;
+                
+                if (building.type === 'safe_house') {
+                    ctx.fillStyle = '#4a6741';
+                    ctx.fillRect(bx, by, TILE_SIZE, TILE_SIZE);
+                    ctx.strokeStyle = '#6b8e5a';
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(bx + 2, by + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+                    
+                    ctx.fillStyle = '#8fbc8f';
+                    ctx.font = '16px Arial';
+                    ctx.fillText('🏠', bx + 8, by + 22);
+                } else if (building.type === 'barricade') {
+                    ctx.fillStyle = '#5c4033';
+                    ctx.fillRect(bx, by, TILE_SIZE, TILE_SIZE);
+                    ctx.fillStyle = '#8b4513';
+                    for (let i = 0; i < 3; i++) {
+                        ctx.fillRect(bx + 2, by + 4 + i * 10, TILE_SIZE - 4, 6);
+                    }
+                }
+            }
+            
+            for (const node of resourceNodes) {
+                const resInfo = RESOURCE_TYPES[node.type];
+                
+                ctx.fillStyle = resInfo.color;
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, 10, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                ctx.shadowColor = resInfo.color;
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(node.x, node.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+            
+            for (const zombie of zombies) {
+                let color;
+                let size;
+                
+                switch (zombie.type) {
+                    case 'tank':
+                        color = '#8b0000';
+                        size = 14;
+                        break;
+                    case 'fast':
+                        color = '#9acd32';
+                        size = 8;
+                        break;
+                    default:
+                        color = '#556b2f';
+                        size = 10;
+                }
+                
+                ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                ctx.beginPath();
+                ctx.ellipse(zombie.x, zombie.y + size, size, size / 2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                ctx.arc(zombie.x, zombie.y, size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#ff0000';
+                const eyeOffset = 4;
+                ctx.beginPath();
+                ctx.arc(zombie.x - eyeOffset, zombie.y - 2, 2, 0, Math.PI * 2);
+                ctx.arc(zombie.x + eyeOffset, zombie.y - 2, 2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                const healthPercent = zombie.health / zombie.maxHealth;
+                const barWidth = 24;
+                const barHeight = 3;
+                
+                ctx.fillStyle = '#333';
+                ctx.fillRect(zombie.x - barWidth / 2, zombie.y - size - 8, barWidth, barHeight);
+                ctx.fillStyle = healthPercent > 0.5 ? '#44ff44' : (healthPercent > 0.25 ? '#ffaa00' : '#ff4444');
+                ctx.fillRect(zombie.x - barWidth / 2, zombie.y - size - 8, barWidth * healthPercent, barHeight);
+            }
+            
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.beginPath();
+            ctx.ellipse(player.x, player.y + 12, 12, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = '#4a90d9';
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, 12, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.strokeStyle = '#6bb3ff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            ctx.fillStyle = '#fff';
+            const eyeX = player.x + Math.cos(player.facingAngle) * 5;
+            const eyeY = player.y + Math.sin(player.facingAngle) * 5;
+            ctx.beginPath();
+            ctx.arc(eyeX, eyeY - 2, 3, 0, Math.PI * 2);
+            ctx.fill();
+            
+            if (player.isAttacking) {
+                const weaponId = player.weapons[player.currentWeaponIndex];
+                const weapon = WEAPONS.find(w => w.id === weaponId);
+                
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                
+                const startAngle = player.attackAngle - Math.PI / 4;
+                const endAngle = player.attackAngle + Math.PI / 4;
+                
+                ctx.arc(player.x, player.y, weapon.range, startAngle, endAngle);
+                ctx.stroke();
+                
+                ctx.fillStyle = 'rgba(255, 255, 0, 0.3)';
+                ctx.beginPath();
+                ctx.moveTo(player.x, player.y);
+                ctx.arc(player.x, player.y, weapon.range, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fill();
+            }
+            
+            for (const p of particles) {
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life / 30;
+                ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+            }
+            ctx.globalAlpha = 1;
+            
+            ctx.restore();
+            
+            if (gameState.timeOfDay > 0.7 || gameState.timeOfDay < 0.3) {
+                let darkness = 0;
+                
+                if (gameState.timeOfDay > 0.7 && gameState.timeOfDay <= 0.85) {
+                    darkness = (gameState.timeOfDay - 0.7) / 0.15 * 0.6;
+                } else if (gameState.timeOfDay > 0.85 || gameState.timeOfDay < 0.15) {
+                    darkness = 0.6;
+                } else if (gameState.timeOfDay >= 0.15 && gameState.timeOfDay < 0.3) {
+                    darkness = (0.3 - gameState.timeOfDay) / 0.15 * 0.6;
+                }
+                
+                if (darkness > 0) {
+                    ctx.fillStyle = `rgba(0, 0, 40, ${darkness})`;
+                    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                    
+                    const gradient = ctx.createRadialGradient(
+                        CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, 50,
+                        CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, 200
+                    );
+                    gradient.addColorStop(0, 'rgba(0, 0, 40, 0)');
+                    gradient.addColorStop(1, `rgba(0, 0, 40, ${darkness})`);
+                    
+                    ctx.globalCompositeOperation = 'destination-out';
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                    ctx.globalCompositeOperation = 'source-over';
+                }
+            }
+            
+            renderMinimap();
+        }
+        
+        function renderMinimap() {
+            minimapCtx.fillStyle = '#0a0a0a';
+            minimapCtx.fillRect(0, 0, 120, 120);
+            
+            const scale = 120 / (MAP_WIDTH * TILE_SIZE);
+            
+            for (let y = 0; y < MAP_HEIGHT; y++) {
+                for (let x = 0; x < MAP_WIDTH; x++) {
+                    const tile = map[y][x];
+                    if (tile === TILE_TYPES.FLOOR || tile === TILE_TYPES.RUBBLE) {
+                        minimapCtx.fillStyle = '#333';
+                        minimapCtx.fillRect(
+                            x * TILE_SIZE * scale,
+                            y * TILE_SIZE * scale,
+                            TILE_SIZE * scale,
+                            TILE_SIZE * scale
+                        );
+                    }
+                }
+            }
+            
+            minimapCtx.fillStyle = '#6b8e5a';
+            for (const building of buildings) {
+                if (building.type === 'safe_house') {
+                    minimapCtx.fillRect(
+                        building.x * TILE_SIZE * scale,
+                        building.y * TILE_SIZE * scale,
+                        TILE_SIZE * scale * 2,
+                        TILE_SIZE * scale * 2
+                    );
+                }
+            }
+            
+            minimapCtx.fillStyle = '#ff4444';
+            for (const zombie of zombies) {
+                minimapCtx.beginPath();
+                minimapCtx.arc(zombie.x * scale, zombie.y * scale, 1.5, 0, Math.PI * 2);
+                minimapCtx.fill();
+            }
+            
+            minimapCtx.fillStyle = '#4a90d9';
+            minimapCtx.beginPath();
+            minimapCtx.arc(player.x * scale, player.y * scale, 3, 0, Math.PI * 2);
+            minimapCtx.fill();
+        }
+        
+        function updateUI() {
+            document.getElementById('healthBar').style.width = `${(player.health / player.maxHealth) * 100}%`;
+            document.getElementById('healthText').textContent = `${Math.floor(player.health)}/${player.maxHealth}`;
+            
+            document.getElementById('hungerBar').style.width = `${(player.hunger / player.maxHunger) * 100}%`;
+            document.getElementById('hungerText').textContent = `${Math.floor(player.hunger)}/${player.maxHunger}`;
+            
+            document.getElementById('daysLeft').textContent = gameState.daysLeft;
+            
+            let timeText = '';
+            if (gameState.timeOfDay < 0.25) timeText = '深夜';
+            else if (gameState.timeOfDay < 0.35) timeText = '黎明';
+            else if (gameState.timeOfDay < 0.5) timeText = '上午';
+            else if (gameState.timeOfDay < 0.6) timeText = '正午';
+            else if (gameState.timeOfDay < 0.75) timeText = '下午';
+            else if (gameState.timeOfDay < 0.85) timeText = '黄昏';
+            else timeText = '夜晚';
+            
+            document.getElementById('currentTime').textContent = `第 ${gameState.day} 天 - ${timeText}`;
+            
+            const inventoryList = document.getElementById('inventoryList');
+            inventoryList.innerHTML = '';
+            
+            for (const [type, amount] of Object.entries(player.inventory)) {
+                if (amount > 0) {
+                    const resInfo = RESOURCE_TYPES[type];
+                    const item = document.createElement('div');
+                    item.className = 'item';
+                    item.innerHTML = `<span>${resInfo.icon} ${resInfo.name}</span><span>${amount}</span>`;
+                    inventoryList.appendChild(item);
+                }
+            }
+            
+            if (inventoryList.children.length === 0) {
+                inventoryList.innerHTML = '<div style="color:#666">空</div>';
+            }
+        }
+        
+        function updateWeaponUI() {
+            const weaponId = player.weapons[player.currentWeaponIndex];
+            const weapon = WEAPONS.find(w => w.id === weaponId);
+            
+            document.getElementById('currentWeapon').textContent = weapon.name;
+            document.getElementById('weaponStats').textContent = 
+                `伤害: ${weapon.damage} | 范围: ${weapon.range}` + 
+                (weapon.ammoRequired > 0 ? ` | 弹药: ${player.inventory.AMMO}` : '');
+        }
+        
+        function openCrafting() {
+            const craftingDiv = document.getElementById('crafting');
+            const recipeList = document.getElementById('recipeList');
+            recipeList.innerHTML = '';
+            
+            for (const recipe of RECIPES) {
+                const canCraft = checkCanCraft(recipe);
+                
+                const recipeDiv = document.createElement('div');
+                recipeDiv.className = 'recipe';
+                recipeDiv.innerHTML = `
+                    <div>
+                        <div class="name">${recipe.name}</div>
+                        <div class="materials">
+                            ${Object.entries(recipe.materials)
+                                .map(([type, amount]) => {
+                                    const resInfo = RESOURCE_TYPES[type];
+                                    const hasEnough = player.inventory[type] >= amount;
+                                    return `<span style="color:${hasEnough ? '#88ff88' : '#ff8888'}">${resInfo.name}: ${amount}</span>`;
+                                })
+                                .join(' | ')}
+                        </div>
+                    </div>
+                    <div class="${canCraft ? 'canCraft' : 'cannotCraft'}">
+                        ${canCraft ? '可制作' : '材料不足'}
+                    </div>
+                `;
+                
+                if (canCraft) {
+                    recipeDiv.onclick = () => craftItem(recipe);
+                }
+                
+                recipeList.appendChild(recipeDiv);
+            }
+            
+            craftingDiv.style.display = 'block';
+        }
+        
+        function closeCrafting() {
+            document.getElementById('crafting').style.display = 'none';
+        }
+        
+        function checkCanCraft(recipe) {
+            for (const [type, amount] of Object.entries(recipe.materials)) {
+                if (player.inventory[type] < amount) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        
+        function craftItem(recipe) {
+            if (!checkCanCraft(recipe)) return;
+            
+            for (const [type, amount] of Object.entries(recipe.materials)) {
+                player.inventory[type] -= amount;
+            }
+            
+            if (recipe.type === 'weapon') {
+                if (!player.weapons.includes(recipe.id)) {
+                    player.weapons.push(recipe.id);
+                    addMessage(`制作了 ${recipe.name}！`, 'success');
+                } else {
+                    addMessage('你已经拥有这个武器了', 'warning');
+                    for (const [type, amount] of Object.entries(recipe.materials)) {
+                        player.inventory[type] += amount;
+                    }
+                    return;
+                }
+            } else if (recipe.type === 'building') {
+                placeBuilding(recipe.id);
+            } else if (recipe.type === 'item') {
+                if (recipe.id === 'ammo') {
+                    player.inventory.AMMO += 5;
+                    addMessage('制作了 5 发弹药', 'success');
+                } else if (recipe.id === 'medkit') {
+                    player.health = Math.min(player.maxHealth, player.health + 50);
+                    addMessage('使用急救包，恢复 50 生命值', 'success');
+                } else if (recipe.id === 'cooked_food') {
+                    player.hunger = Math.min(player.maxHunger, player.hunger + 30);
+                    addMessage('食用熟食，恢复 30 饥饿值', 'success');
+                }
+            }
+            
+            updateUI();
+            updateWeaponUI();
+            openCrafting();
+        }
+        
+        function placeBuilding(buildingType) {
+            const playerTileX = Math.floor(player.x / TILE_SIZE);
+            const playerTileY = Math.floor(player.y / TILE_SIZE);
+            
+            const offsetAngle = player.facingAngle + Math.PI;
+            const placeX = playerTileX + Math.round(Math.cos(offsetAngle));
+            const placeY = playerTileY + Math.round(Math.sin(offsetAngle));
+            
+            if (placeX < 0 || placeX >= MAP_WIDTH || placeY < 0 || placeY >= MAP_HEIGHT) {
+                addMessage('无法在此处建造', 'warning');
+                return;
+            }
+            
+            if (map[placeY][placeX] !== TILE_TYPES.FLOOR) {
+                addMessage('只能在空地上建造', 'warning');
+                return;
+            }
+            
+            for (const building of buildings) {
+                if (building.x === placeX && building.y === placeY) {
+                    addMessage('此处已有建筑', 'warning');
+                    return;
+                }
+            }
+            
+            buildings.push({
+                type: buildingType,
+                x: placeX,
+                y: placeY
+            });
+            
+            if (buildingType === 'barricade') {
+                map[placeY][placeX] = TILE_TYPES.BARRICADE;
+            }
+            
+            addMessage(`建造了 ${buildingType === 'safe_house' ? '安全屋' : '路障'}`, 'success');
+        }
+        
+        function gameOver(victory) {
+            gameState.gameOver = true;
+            gameState.running = false;
+            
+            const gameOverDiv = document.getElementById('gameOver');
+            const title = document.getElementById('gameOverTitle');
+            const stats = document.getElementById('gameOverStats');
+            
+            if (victory) {
+                title.textContent = '恭喜通关！';
+                title.style.color = '#44ff44';
+            } else {
+                title.textContent = '你死了';
+                title.style.color = '#ff4444';
+            }
+            
+            stats.innerHTML = `
+                生存天数: <span style="color:#ffaa00">${gameState.day}</span> 天<br>
+                击杀僵尸: <span style="color:#ff4444">${gameState.zombieKills}</span> 只<br>
+                收集资源: <span style="color:#44ff44">${gameState.resourcesCollected}</span> 个
+            `;
+            
+            gameOverDiv.style.display = 'flex';
+        }
+        
+        function startGame() {
+            document.getElementById('startScreen').style.display = 'none';
+            initGame();
+        }
+        
+        function restartGame() {
+            document.getElementById('gameOver').style.display = 'none';
+            initGame();
+        }
+        
+        function initGame() {
+            gameState = {
+                running: true,
+                gameOver: false,
+                day: 1,
+                daysLeft: 100,
+                timeOfDay: 0.3,
+                nightMultiplier: 1,
+                zombieKills: 0,
+                resourcesCollected: 0
+            };
+            
+            player = {
+                x: 0,
+                y: 0,
+                width: 24,
+                height: 24,
+                speed: 3,
+                health: 100,
+                maxHealth: 100,
+                hunger: 100,
+                maxHunger: 100,
+                facingAngle: 0,
+                currentWeaponIndex: 0,
+                weapons: ['fist'],
+                lastAttackTime: 0,
+                isAttacking: false,
+                attackAngle: 0,
+                inventory: {
+                    WOOD: 0,
+                    METAL: 0,
+                    CLOTH: 0,
+                    FOOD: 5,
+                    MEDICINE: 1,
+                    AMMO: 0
+                }
+            };
+            
+            zombies = [];
+            particles = [];
+            buildings = [];
+            
+            generateMap();
+            updateUI();
+            updateWeaponUI();
+            
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+        
+        function gameLoop(currentTime) {
+            if (!gameState.running) return;
+            
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+            
+            updatePlayer(deltaTime);
+            updateZombies(deltaTime);
+            updateSurvival(deltaTime);
+            updateDayNightCycle(deltaTime);
+            updateParticles(deltaTime);
+            
+            render();
+            updateUI();
+            
+            requestAnimationFrame(gameLoop);
+        }
+        
+        document.addEventListener('keydown', (e) => {
+            keys[e.code] = true;
+            
+            if (gameState.running && !gameState.gameOver) {
+                if (e.code === 'KeyJ') {
+                    attack();
+                } else if (e.code === 'KeyK') {
+                    interact();
+                } else if (e.code === 'KeyR') {
+                    switchWeapon();
+                } else if (e.code === 'KeyC') {
+                    const craftingDiv = document.getElementById('crafting');
+                    if (craftingDiv.style.display === 'block') {
+                        closeCrafting();
+                    } else {
+                        openCrafting();
+                    }
+                } else if (e.code === 'KeyB') {
+                    addMessage('按 C 打开制作界面来建造', 'info');
+                }
+            }
+            
+            if (e.code === 'Escape') {
+                closeCrafting();
+            }
+        });
+        
+        document.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+    </script>
+</body>
+</html>
